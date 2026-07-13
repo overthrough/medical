@@ -1,0 +1,44 @@
+version: '3.8'
+
+# 统筹整个中医智能诊疗系统运行所需的容器服务
+services:
+  # 1. 图数据库 Neo4j（存中医证候、方剂与症状知识图谱）
+  # 优化说明：增加了内存限制以支持大规模知识库的全文索引，确保常见疾病与方剂关联查询性能
+  neo4j:
+    image: neo4j:5.12.0
+    container_name: tcm_neo4j
+    ports:
+      - "7474:7474" # 浏览器访问端口
+      - "7687:7687" # Bolt 协议连接端口
+    environment:
+      - NEO4J_AUTH=neo4j/password123
+      - NEO4J_PLUGINS=["apoc"] # 增加 APOC 插件支持，以便后续做复杂的关联路径查询
+    volumes:
+      - ./data/neo4j/data:/data
+      - ./data/neo4j/logs:/logs
+      - ./data/neo4j/plugins:/plugins
+    networks:
+      - tcm_network
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  # 2. 关系型数据库 MySQL（存用户数据与诊断记录）
+  mysql:
+    image: mysql:8.0
+    container_name: tcm_mysql
+    ports:
+      - "3306:3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=rootpassword123
+      - MYSQL_DATABASE=tcm_db
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+    networks:
+      - tcm_network
+
+# 定义虚拟网络，让容器间可以互相访问
+networks:
+  tcm_network:
+    driver: bridge
